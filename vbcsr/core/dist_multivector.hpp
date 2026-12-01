@@ -73,6 +73,39 @@ public:
         data.resize(static_cast<size_t>(local_rows + ghost_rows) * ld);
     }
 
+    /// Adopts an existing buffer: no allocation, no copy.
+    ///
+    /// For a caller that reads the same memory under another (graph, stride),
+    /// such as a matrix stored at a coarser block size than the vectors it is
+    /// applied to. The buffer must already be laid out for this vector -- (rows
+    /// of `g`, owned then ghost) x `leading_dim`, padding lanes zero -- and the
+    /// stride must keep rows on cache-line boundaries, as the kernels assume.
+    /// release_buffer() hands it back.
+    ///
+    /// Throws std::invalid_argument if the buffer or the stride does not fit.
+    DistMultiVector(DistGraph* g, int n_vecs, int leading_dim, detail::NumaVector<T>&& buffer)
+        : graph(g), num_vectors(n_vecs), ld(leading_dim) {
+        graph->get_vector_structure(local_rows, ghost_rows);
+        const int per_line = 64 / static_cast<int>(sizeof(T));
+        if (n_vecs < 0 || leading_dim < n_vecs || leading_dim % per_line != 0) {
+            throw std::invalid_argument(
+                "DistMultiVector: adopted stride must cover the vectors and be a whole "
+                "number of cache lines");
+        }
+        if (buffer.size() != static_cast<size_t>(local_rows + ghost_rows) * leading_dim) {
+            throw std::invalid_argument(
+                "DistMultiVector: adopted buffer does not match the graph's rows x stride");
+        }
+        data = std::move(buffer);
+    }
+
+    /// Hands the buffer back, leaving this vector with no storage.
+    detail::NumaVector<T> release_buffer() {
+        detail::NumaVector<T> out = std::move(data);
+        data = detail::NumaVector<T>();
+        return out;
+    }
+
     // Accessors: (row, vec) -> data[row * ld + vec]
     T& operator()(int row, int col) {
         return data[static_cast<size_t>(row) * ld + col];
