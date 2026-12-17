@@ -1190,10 +1190,12 @@ public:
 #else
         // Hilbert Curve Fallback Implementation
         //
-        // Balances atom COUNT, not `vwgt`: it splits a Morton ordering into
-        // equal-sized runs. Only reached when ParMETIS is absent, and the
-        // difference shows only for a cell of mixed species.
-        (void)vwgt;
+        // Splits a Morton ordering into runs of about equal `vwgt`. Only reached
+        // when ParMETIS is absent.
+        if (vwgt.size() != part.size()) {
+            throw std::runtime_error(
+                "partition_graph: one vertex weight per owned atom is required.");
+        }
         int rank, size;
         if (initialized) {
             MPI_Comm_rank(comm, &rank);
@@ -1232,6 +1234,7 @@ public:
             uint64_t code;
             int rank;
             int local_idx;
+            int64_t weight;
             
             // For sorting
             bool operator<(const AtomInfo& other) const {
@@ -1257,11 +1260,11 @@ public:
                 code |= ((z >> b) & 1) << (3*b + 2);
             }
             
-            local_infos[i] = {code, rank, i};
+            local_infos[i] = {code, rank, i, std::max(1, vwgt[i])};
         }
         
-        // 3. Gather all info to Rank 0. AtomInfo is a 16-byte POD
-        // (uint64 + 2 ints), transferred as raw MPI_BYTE.
+        // 3. Gather all info to Rank 0. AtomInfo is a 24-byte POD
+        // (uint64 + 2 ints + int64), transferred as raw MPI_BYTE.
         std::vector<int> recv_counts(size);
         int local_bytes = my_n_atom * sizeof(AtomInfo);
         if (initialized) {
@@ -1302,26 +1305,23 @@ public:
             std::vector<AtomInfo> global_infos(all_data, all_data + total_atoms);
             std::sort(global_infos.begin(), global_infos.end());
             
-            // Assign partitions
-            int atoms_per_rank = total_atoms / size;
-            int remainder = total_atoms % size;
-            
-            int current_assigned_rank = 0;
-            int current_count = 0;
-            int target_count = atoms_per_rank + (0 < remainder ? 1 : 0);
-            
+            // Assign partitions. An atom goes to the rank whose equal share of
+            // the total weight holds the atom's midpoint. The clamp keeps the
+            // runs contiguous and gives every rank an atom while there are
+            // enough of them, however heavy a single atom is.
+            int64_t total_weight = 0;
+            for (const AtomInfo& info : global_infos) total_weight += info.weight;
+
+            int assigned = -1;
+            int64_t weight_before = 0;
             for(int i=0; i<total_atoms; ++i) {
-                if (current_count >= target_count) {
-                    current_assigned_rank++;
-                    current_count = 0;
-                    target_count = atoms_per_rank + (current_assigned_rank < remainder ? 1 : 0);
-                }
-                
-                int orig_r = global_infos[i].rank;
-                int orig_idx = global_infos[i].local_idx;
-                
-                per_rank_parts[orig_r][orig_idx] = current_assigned_rank;
-                current_count++;
+                const AtomInfo& info = global_infos[i];
+                const double midpoint = weight_before + 0.5 * info.weight;
+                const int share = static_cast<int>(midpoint * size / total_weight);
+                const int lowest = std::max(assigned, std::min(size, total_atoms) - (total_atoms - i));
+                assigned = std::min(std::max(share, lowest), std::min(assigned + 1, size - 1));
+                per_rank_parts[info.rank][info.local_idx] = assigned;
+                weight_before += info.weight;
             }
         }
         
