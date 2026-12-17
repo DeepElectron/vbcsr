@@ -253,6 +253,9 @@ inline LocalEdges BuildLocalEdges(const LocalAtoms& owned,
     double r_max = 0.0;
     for (double r : r_max_per_type) r_max = std::max(r_max, r);
     const double cutoff = 2.0 * r_max;
+    // Every rank, before any communication: a rank without atoms would not
+    // notice, and would wait forever for the ranks that throw below.
+    if (cutoff > 0.0) RequireCellVolume(cell);
 
     // --- offer every owned atom to the ranks its cutoff sphere can reach ---
     //
