@@ -34,6 +34,11 @@ jobs:
     - name: Run C++ Tests
       # Full ctest suite, unfiltered — includes the formerly orphaned
       # test_numeric_reference and test_migration_contract gates.
+      # Some tests use 4 ranks, more than the runner has slots for; these let
+      # Open MPI 4 and 5 start them anyway.
+      env:
+        OMPI_MCA_rmaps_base_oversubscribe: 1
+        PRTE_MCA_rmaps_default_mapping_policy: ":oversubscribe"
       run: ctest --test-dir build --output-on-failure
 
     - name: Run key MPI C++ tests at 3 ranks

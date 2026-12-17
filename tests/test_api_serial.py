@@ -1,6 +1,10 @@
 import sys
 from unittest.mock import patch
 
+# Before the patch: leaving it drops every module first imported inside, and
+# numpy's extension modules cannot be loaded a second time by a later test file.
+import scipy.sparse  # noqa: F401
+
 import _workspace_bootstrap
 from _api_smoke import run_api_smoke
 
