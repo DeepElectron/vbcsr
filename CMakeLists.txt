@@ -164,7 +164,11 @@ include(CheckCXXSourceCompiles)
 set(_vbcsr_saved_required_libs "${CMAKE_REQUIRED_LIBRARIES}")
 set(CMAKE_REQUIRED_LIBRARIES ${BLAS_LIBRARIES})
 
-if(VBCSR_HAS_MKL OR VBCSR_HAS_OPENBLAS)
+# MKL only, although newer OpenBLAS exports the same symbols: there
+# cblas_?gemm_batch crashes (seen in 0.3.29 to 0.3.34), and
+# cblas_?gemm_batch_strided rejects valid arguments and returns without
+# computing (0.3.32, 0.3.34). This probe only links, so it cannot tell.
+if(VBCSR_HAS_MKL)
     check_cxx_source_compiles([=[
         extern "C" void cblas_dgemm_batch_strided(
             int, int, int, int, int, int, double,

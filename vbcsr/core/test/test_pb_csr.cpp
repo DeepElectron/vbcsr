@@ -1025,11 +1025,8 @@ void test_batched_blas_capability_flags() {
     assert(BLASKernel::supports_strided_gemm());
     assert(BLASKernel::supports_strided_gemv());
 #elif defined(VBCSR_USE_OPENBLAS)
-#ifdef VBCSR_BLAS_HAS_BATCH_GEMM
-    assert(BLASKernel::supports_strided_gemm());
-#else
+    // OpenBLAS exports the batch calls, but they are broken (CMakeLists.txt).
     assert(!BLASKernel::supports_strided_gemm());
-#endif
     assert(!BLASKernel::supports_strided_gemv());
 #else
     assert(!BLASKernel::supports_strided_gemm());

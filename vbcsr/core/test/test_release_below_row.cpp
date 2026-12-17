@@ -13,7 +13,7 @@
 // has to release a prefix of every shape's buffer separately and rounds down to
 // a thread-domain edge. The point of the test is that the caller says "row" and
 // all three answer.
-#include "vbcsr/core/block_csr.hpp"
+#include "../block_csr.hpp"
 
 #include <complex>
 #include <cstdio>

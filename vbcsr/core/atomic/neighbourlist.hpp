@@ -9,6 +9,21 @@
 namespace vbcsr {
 namespace atomic {
 
+/// Throws std::invalid_argument when a 3x3 row-major cell spans no volume.
+///
+/// Depends on the cell alone, so ranks that share a cell agree on the outcome.
+/// A collective caller must check here before it communicates: leaving it to
+/// NeighborList::build makes only the ranks that hold atoms throw, and the
+/// others wait for them.
+inline void RequireCellVolume(const std::vector<double>& cell) {
+    const double det = cell[0] * (cell[4] * cell[8] - cell[5] * cell[7]) +
+                       cell[1] * (cell[5] * cell[6] - cell[3] * cell[8]) +
+                       cell[2] * (cell[3] * cell[7] - cell[4] * cell[6]);
+    if (std::abs(det) < 1e-8) {
+        throw std::invalid_argument("Cell volume is too small or negative.");
+    }
+}
+
 class NeighborList {
 public:
     struct Neighbor {
@@ -103,9 +118,7 @@ public:
         double det = dot(a, bxc);
         double vol = std::abs(det);
 
-        if (vol < 1e-8) {
-            throw std::invalid_argument("Cell volume is too small or negative.");
-        }
+        RequireCellVolume(cell);
         
         // Face distances (heights of the parallelepiped)
         // h_a = vol / |b x c|

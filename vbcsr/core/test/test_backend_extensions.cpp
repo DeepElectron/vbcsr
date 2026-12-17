@@ -87,9 +87,13 @@ void test_dist_multivector(DistGraph& graph, int rank) {
         }
     }
 
+    // The binary ops below define only the OWNED rows: ghost rows are halo
+    // scratch that mult refreshes before reading (dist_multivector.hpp).
+    const int owned_rows = mv1.local_rows;
+
     // 2. Test axpy: mv3 = 2.0 * mv2 + mv3 (mv3 is 2*mv1) -> 2*mv2 + 2*mv1
     mv3.axpy(2.0, mv2);
-    for(int r=0; r<total_rows; ++r) {
+    for(int r=0; r<owned_rows; ++r) {
         for(int v=0; v<n_vecs; ++v) {
             if (std::abs(mv3(r, v) - 2.0 * (mv1(r, v) + mv2(r, v))) > 1e-12) {
                 std::cerr << "DistMultiVector::axpy failed" << std::endl;
@@ -101,7 +105,7 @@ void test_dist_multivector(DistGraph& graph, int rank) {
     // 3. Test axpby: mv3 = 2*mv1 + 3*mv2
     mv3 = mv2; // Reset to mv2
     mv3.axpby(2.0, mv1, 3.0);
-    for(int r=0; r<total_rows; ++r) {
+    for(int r=0; r<owned_rows; ++r) {
         for(int v=0; v<n_vecs; ++v) {
             if (std::abs(mv3(r, v) - (2.0 * mv1(r, v) + 3.0 * mv2(r, v))) > 1e-12) {
                 std::cerr << "DistMultiVector::axpby failed" << std::endl;
@@ -113,7 +117,7 @@ void test_dist_multivector(DistGraph& graph, int rank) {
     // 4. Test pointwise_mult
     mv3 = mv1;
     mv3.pointwise_mult(mv2);
-    for(int r=0; r<total_rows; ++r) {
+    for(int r=0; r<owned_rows; ++r) {
         for(int v=0; v<n_vecs; ++v) {
             if (std::abs(mv3(r, v) - mv1(r, v) * mv2(r, v)) > 1e-12) {
                 std::cerr << "DistMultiVector::pointwise_mult failed" << std::endl;

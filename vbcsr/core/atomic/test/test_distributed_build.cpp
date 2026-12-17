@@ -8,8 +8,8 @@
 //
 // Run under MPI to exercise the distributed path.
 
-#include "vbcsr/core/atomic/distributed_build.hpp"
-#include "vbcsr/core/atomic/neighbourlist.hpp"
+#include "../distributed_build.hpp"
+#include "../neighbourlist.hpp"
 
 #include <gtest/gtest.h>
 #include <mpi.h>

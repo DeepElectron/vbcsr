@@ -8,8 +8,8 @@
 // dropped at a partition boundary, or a spurious self-edge all show up here as a
 // set difference -- and equally, the answer must not depend on the rank count.
 
-#include "vbcsr/core/atomic/atomic_data.hpp"
-#include "vbcsr/core/atomic/neighbourlist.hpp"
+#include "../atomic_data.hpp"
+#include "../neighbourlist.hpp"
 
 #include <gtest/gtest.h>
 #include <mpi.h>
